@@ -7,6 +7,7 @@ import BasePathFinder from '@civ-clone/simple-world-path/BasePathFinder';
 import { Game } from '@civ-clone/core-game/Game';
 import Knowledge from '@civ-clone/base-strategy-ai/lib/Knowledge';
 import Player from '@civ-clone/core-player/Player';
+import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -75,6 +76,10 @@ export const testGame = async (
       game.playerWorlds
         .getByPlayer(player)
         .register(...world.entries().filter(known));
+      // civ1-world's rules ask what a player knows before offering a terrain improvement.
+      game.playerResearch.register(
+        new PlayerResearch(player, game.advances, game.rules)
+      );
 
       return player;
     },
