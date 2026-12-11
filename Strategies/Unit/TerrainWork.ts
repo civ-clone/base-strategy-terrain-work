@@ -27,6 +27,7 @@ import UnitOrder from '@civ-clone/base-strategy-ai/PlayerActions/UnitOrder';
 import enemyAdjacent from '@civ-clone/base-strategy-ai/lib/Unit/enemyAdjacent';
 import followPath from '@civ-clone/base-strategy-ai/lib/Unit/followPath';
 import { lookupActions } from '@civ-clone/base-strategy-ai/lib/actionLookup';
+import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
 import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import unitTurnContextFor from '@civ-clone/base-strategy-ai/Strategies/lib/unitTurnContextFor';
 
@@ -154,9 +155,12 @@ export class TerrainWork extends AIStrategy implements OrderStrategy {
 
     const reachable = reachableTiles(unit);
 
+    // Nor a site the rules keep the unit off (`CanEnter`, civ-clone/web-renderer#1897).
     return sites.some(
       (site: Tile): boolean =>
-        site !== tile && (reachable === null || reachable.has(site))
+        site !== tile &&
+        (reachable === null || reachable.has(site)) &&
+        canEnter(unit, site, undefined, this.dependencies().ruleRegistry)
     );
   }
 }

@@ -16,6 +16,7 @@ import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
+import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
 import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 
 // A job's name. The ruleset names its own: an improvement (`irrigation`, `mine`, `railroad`, `road`, which need no
@@ -310,7 +311,9 @@ export const chooseTerrainJob = (
         dependencies.cityRegistry.getByTile(tile) === null &&
         !claimed.has(tile) &&
         !excluded.has(tile) &&
-        (reachable === null || reachable.has(tile))
+        (reachable === null || reachable.has(tile)) &&
+        // Nor a tile the rules keep the worker off (`CanEnter`, civ-clone/web-renderer#1897).
+        canEnter(unit, tile, undefined, dependencies.ruleRegistry)
     )
     .flatMap((tile: Tile): [TerrainJob, number][] =>
       policy

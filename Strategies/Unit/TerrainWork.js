@@ -16,6 +16,7 @@ const Unit_1 = require("@civ-clone/core-unit/Unit");
 const enemyAdjacent_1 = require("@civ-clone/base-strategy-ai/lib/Unit/enemyAdjacent");
 const followPath_1 = require("@civ-clone/base-strategy-ai/lib/Unit/followPath");
 const actionLookup_1 = require("@civ-clone/base-strategy-ai/lib/actionLookup");
+const CanEnter_1 = require("@civ-clone/core-unit/Rules/CanEnter");
 const reachable_1 = require("@civ-clone/base-strategy-ai/lib/Unit/reachable");
 const unitTurnContextFor_1 = require("@civ-clone/base-strategy-ai/Strategies/lib/unitTurnContextFor");
 class TerrainWork extends AIStrategy_1.default {
@@ -68,7 +69,10 @@ class TerrainWork extends AIStrategy_1.default {
             return false;
         }
         const reachable = (0, reachable_1.default)(unit);
-        return sites.some((site) => site !== tile && (reachable === null || reachable.has(site)));
+        // Nor a site the rules keep the unit off (`CanEnter`, civ-clone/web-renderer#1897).
+        return sites.some((site) => site !== tile &&
+            (reachable === null || reachable.has(site)) &&
+            (0, CanEnter_1.canEnter)(unit, site, undefined, this.dependencies().ruleRegistry));
     }
 }
 exports.TerrainWork = TerrainWork;

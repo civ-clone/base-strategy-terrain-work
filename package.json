@@ -42,7 +42,7 @@
     "@civ-clone/core-city": "^0.1.0",
     "@civ-clone/core-player": "^0.1.0",
     "@civ-clone/core-science": "^0.1.0",
-    "@civ-clone/core-unit": "^0.1.31",
+    "@civ-clone/core-unit": "^0.1.34",
     "@civ-clone/core-world": "^0.1.0",
     "@civ-clone/core-world-path": "^0.1.0"
   }
