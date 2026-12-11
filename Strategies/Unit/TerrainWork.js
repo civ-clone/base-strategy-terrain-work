@@ -68,7 +68,10 @@ class TerrainWork extends AIStrategy_1.default {
             return false;
         }
         const reachable = (0, reachable_1.default)(unit);
-        return sites.some((site) => site !== tile && (reachable === null || reachable.has(site)));
+        // Nor a site the rules keep the unit off (`CanEnter`, civ-clone/web-renderer#1897).
+        return sites.some((site) => site !== tile &&
+            (reachable === null || reachable.has(site)) &&
+            (0, reachable_1.mayEnter)(unit, site, this.dependencies().ruleRegistry));
     }
 }
 exports.TerrainWork = TerrainWork;

@@ -27,7 +27,9 @@ import UnitOrder from '@civ-clone/base-strategy-ai/PlayerActions/UnitOrder';
 import enemyAdjacent from '@civ-clone/base-strategy-ai/lib/Unit/enemyAdjacent';
 import followPath from '@civ-clone/base-strategy-ai/lib/Unit/followPath';
 import { lookupActions } from '@civ-clone/base-strategy-ai/lib/actionLookup';
-import reachableTiles from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import reachableTiles, {
+  mayEnter,
+} from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
 import unitTurnContextFor from '@civ-clone/base-strategy-ai/Strategies/lib/unitTurnContextFor';
 
 // How a computer player's worker walks to its job, along the path in its player's memory, stopping where it ends with
@@ -154,9 +156,12 @@ export class TerrainWork extends AIStrategy implements OrderStrategy {
 
     const reachable = reachableTiles(unit);
 
+    // Nor a site the rules keep the unit off (`CanEnter`, civ-clone/web-renderer#1897).
     return sites.some(
       (site: Tile): boolean =>
-        site !== tile && (reachable === null || reachable.has(site))
+        site !== tile &&
+        (reachable === null || reachable.has(site)) &&
+        mayEnter(unit, site, this.dependencies().ruleRegistry)
     );
   }
 }
