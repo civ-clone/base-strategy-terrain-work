@@ -37,7 +37,7 @@
     "typescript": "^4.0.0"
   },
   "dependencies": {
-    "@civ-clone/base-strategy-ai": "^0.1.0",
+    "@civ-clone/base-strategy-ai": "^0.1.5",
     "@civ-clone/base-unit-trait-terraforms": "^0.1.0",
     "@civ-clone/core-city": "^0.1.0",
     "@civ-clone/core-player": "^0.1.0",
