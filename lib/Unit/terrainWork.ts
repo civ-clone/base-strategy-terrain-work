@@ -19,6 +19,7 @@ import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import reachableTiles, {
   mayEnter,
 } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import { mayWorkTerrain } from '../../Rules/TerrainWorkSite';
 
 // A job's name. The ruleset names its own: an improvement (`irrigation`, `mine`, `railroad`, `road`, which need no
 //  `action`) or anything else a worker can do to a tile, such as changing its terrain (civ-clone/web-renderer#353),
@@ -260,6 +261,7 @@ const stillWorthDoing = (
   dependencies: Dependencies,
   player: Player,
   policy: TerrainPolicy,
+  unit: Unit,
   job: TerrainJob
 ): boolean =>
   policy
@@ -267,7 +269,15 @@ const stillWorthDoing = (
     .some(
       ({ improvement, value }: TerrainJobValue): boolean =>
         improvement === job.improvement && value > 0
-    );
+    ) &&
+  // Nor once the rules refuse it: a border that has moved away from the tile, say (`TerrainWorkSite`).
+  mayWorkTerrain(
+    dependencies.ruleRegistry,
+    job.tile,
+    player,
+    job.improvement,
+    unit
+  );
 
 // The best job for `unit` on the tiles of the player's cities: worth most for the turns it takes to walk there and do
 //  it, on a tile it can reach that no other unit of the player's has claimed, and that it could actually do there. Not
@@ -319,7 +329,18 @@ export const chooseTerrainJob = (
     .flatMap((tile: Tile): [TerrainJob, number][] =>
       policy
         .jobs(dependencies, player, tile)
-        .filter(({ value }: TerrainJobValue): boolean => value > 0)
+        .filter(
+          ({ improvement, value }: TerrainJobValue): boolean =>
+            value > 0 &&
+            // Nor a job the rules refuse the player there (`TerrainWorkSite`): asked last, as most jobs have no value.
+            mayWorkTerrain(
+              dependencies.ruleRegistry,
+              tile,
+              player,
+              improvement,
+              unit
+            )
+        )
         .map(
           ({
             improvement,
@@ -377,7 +398,8 @@ export const hasOpenTerrainJob = (
           !isKnownUndoable(dependencies, player, memory, {
             improvement,
             tile,
-          })
+          }) &&
+          mayWorkTerrain(dependencies.ruleRegistry, tile, player, improvement)
       )
   );
 };
@@ -437,7 +459,7 @@ export const planTerrainJob = (
 
   let job = jobs.get(unit);
 
-  if (job && !stillWorthDoing(dependencies, player, policy, job)) {
+  if (job && !stillWorthDoing(dependencies, player, policy, unit, job)) {
     dropTerrainJob(memory, unit);
 
     job = undefined;
