@@ -14,7 +14,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import TerrainWork from '../Strategies/Unit/TerrainWork';
-import TerrainWorkSite from '../Rules/TerrainWorkSite';
+import TerrainWorkSite, { isRouteJob } from '../Rules/TerrainWorkSite';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
 import Tile from '@civ-clone/core-world/Tile';
 import UnitOrder from '@civ-clone/base-strategy-ai/PlayerActions/UnitOrder';
@@ -293,6 +293,13 @@ describe('TerrainWork', (): void => {
 
       expect(job.improvement).to.equal('road');
       expect(at(job.tile)).to.equal('3,1');
+    });
+
+    it('should name roads and railroads as the jobs that build routes, as the jobs name them', (): void => {
+      expect(isRouteJob('road')).true;
+      expect(isRouteJob('railroad')).true;
+      expect(isRouteJob('irrigation')).false;
+      expect(isRouteJob('cleanPollution')).false;
     });
 
     it('should tell the rule the tile, the player, the job and the worker', async (): Promise<void> => {

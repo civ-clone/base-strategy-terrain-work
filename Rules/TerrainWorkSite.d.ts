@@ -7,6 +7,8 @@ export declare class TerrainWorkSite extends Rule<
   [Tile, Player, string, Unit | null],
   boolean
 > {}
+export declare const ROUTE_JOBS: readonly string[];
+export declare const isRouteJob: (job: string) => boolean;
 export declare const mayWorkTerrain: (
   ruleRegistry: RuleRegistry,
   tile: Tile,
