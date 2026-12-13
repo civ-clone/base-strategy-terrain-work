@@ -2,6 +2,8 @@ import { Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
 import { Irrigation, Mine } from '@civ-clone/civ1-world/TileImprovements';
 import {
   TerrainPolicy,
+  chooseTerrainJob,
+  hasOpenTerrainJob,
   isKnownUndoable,
   rememberUndoableJob,
   terrainJobs,
@@ -12,6 +14,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import TerrainWork from '../Strategies/Unit/TerrainWork';
+import TerrainWorkSite from '../Rules/TerrainWorkSite';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
 import Tile from '@civ-clone/core-world/Tile';
 import UnitOrder from '@civ-clone/base-strategy-ai/PlayerActions/UnitOrder';
@@ -246,5 +249,154 @@ describe('TerrainWork', (): void => {
     game.tileImprovements.register(new Irrigation(world.get(1, 0)));
 
     expect(isKnownUndoable(dependencies, player, memory, job)).false;
+  });
+
+  describe('TerrainWorkSite', (): void => {
+    // A road wanted on 3,1 and irrigation on 1,1, worth more.
+    const roadAndIrrigation: TerrainPolicy = {
+      jobs: (dependencies, player, tile) =>
+        tile.x() === 3 && tile.y() === 1
+          ? [{ improvement: 'road', value: 10, turns: 2 }]
+          : tile.x() === 1 && tile.y() === 1
+          ? [{ improvement: 'irrigation', value: 100, turns: 2 }]
+          : [],
+      workersWanted: () => 0,
+    };
+
+    // Refuses every job but roads, everywhere, as Culture does outside a player's borders.
+    const roadsOnly = (): TerrainWorkSite =>
+      new TerrainWorkSite(
+        new Effect(
+          (tile: Tile, player: Player, job: string): boolean => job === 'road'
+        )
+      );
+
+    it('should leave out a job a rule refuses, and take one it allows', async (): Promise<void> => {
+      // Ocean along the top, so 1,1 can be irrigated.
+      const { dependencies, game, player, settlers } = await setUp('7O42G'),
+        memory = memoryRegistryInstance.memoryFor(player),
+        choose = () =>
+          chooseTerrainJob(
+            dependencies,
+            player,
+            memory,
+            roadAndIrrigation,
+            settlers
+          );
+
+      // The irrigation, worth most, with no rule.
+      expect(choose()!.improvement).to.equal('irrigation');
+
+      game.rules.register(roadsOnly());
+
+      const job = choose()!;
+
+      expect(job.improvement).to.equal('road');
+      expect(at(job.tile)).to.equal('3,1');
+    });
+
+    it('should tell the rule the tile, the player, the job and the worker', async (): Promise<void> => {
+      const { dependencies, game, player, settlers } = await setUp(),
+        asked: string[] = [];
+
+      game.rules.register(
+        new TerrainWorkSite(
+          new Effect(
+            (
+              tile: Tile,
+              asker: Player,
+              job: string,
+              unit: unknown
+            ): boolean => {
+              asked.push(
+                `${at(tile)} ${job} ${asker === player} ${unit === settlers}`
+              );
+
+              return true;
+            }
+          )
+        )
+      );
+
+      new TerrainWork(
+        dependencies,
+        knowledge,
+        roadAndIrrigation,
+        (): Promise<void> => Promise.resolve()
+      ).order(new UnitOrder(player, settlers));
+
+      expect(asked).to.include('1,1 irrigation true true');
+    });
+
+    it('should drop a job once a rule refuses it', async (): Promise<void> => {
+      const { dependencies, game, player, settlers } = await setUp(),
+        memory = memoryRegistryInstance.memoryFor(player),
+        // Roads wanted on 1,1 and, worth less, on 3,1.
+        terrainWork = new TerrainWork(
+          dependencies,
+          knowledge,
+          {
+            jobs: (dependencies, player, tile) =>
+              tile.x() === 1 && tile.y() === 1
+                ? [{ improvement: 'road', value: 100, turns: 2 }]
+                : tile.x() === 3 && tile.y() === 1
+                ? [{ improvement: 'road', value: 10, turns: 2 }]
+                : [],
+            workersWanted: () => 0,
+          },
+          (): Promise<void> => Promise.resolve()
+        );
+
+      expect(terrainWork.order(new UnitOrder(player, settlers))).true;
+      expect(at(terrainJobs(memory).get(settlers)!.tile)).to.equal('1,1');
+
+      // As a border that moves away from 1,1 would.
+      game.rules.register(
+        new TerrainWorkSite(
+          new Effect((tile: Tile): boolean => at(tile) !== '1,1')
+        )
+      );
+      terrainWork.order(new UnitOrder(player, settlers));
+
+      // Its moves spent walking towards 1,1, it can't take up another job until its next turn.
+      const job = terrainJobs(memory).get(settlers);
+
+      expect(job && at(job.tile)).to.not.equal('1,1');
+    });
+
+    it('should count no open job a rule refuses', async (): Promise<void> => {
+      const { dependencies, game, player, world } = await setUp(),
+        memory = memoryRegistryInstance.memoryFor(player),
+        irrigationOnly: TerrainPolicy = {
+          jobs: (dependencies, player, tile) =>
+            tile.x() === 1 && tile.y() === 1
+              ? [{ improvement: 'irrigation', value: 100, turns: 2 }]
+              : [],
+          workersWanted: () => 0,
+        },
+        everywhere = new Set<Tile>(world.entries());
+
+      expect(
+        hasOpenTerrainJob(
+          dependencies,
+          player,
+          memory,
+          irrigationOnly,
+          everywhere
+        )
+      ).true;
+
+      game.rules.register(roadsOnly());
+
+      expect(
+        hasOpenTerrainJob(
+          dependencies,
+          player,
+          memory,
+          irrigationOnly,
+          everywhere
+        )
+      ).false;
+    });
   });
 });
