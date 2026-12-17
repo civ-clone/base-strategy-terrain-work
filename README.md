@@ -10,6 +10,9 @@ as a standing order for one of a player's units ("automate Settlers", civ-clone/
   starts it on arrival. `terrainWork` is the three together, with the walk passed in. A job is an improvement
   (`irrigation`, `mine`, `railroad`, `road`) or anything else a worker can do to a tile, such as clearing a Swamp,
   named by the policy together with the worker's action for it (`{ improvement: 'clearSwamp', action: 'clearSwamp' }`).
+- `Rules/TerrainJobs`: rules that add jobs of their own to the policy's, for a tile and a player: an add-on's own
+  improvement, say, with the worker's action that builds it.
+- `Rules/TerrainWorkSite`: rules that refuse a job on a tile, wherever it came from.
 - `Strategies/Unit/TerrainWork`: `new TerrainWork(dependencies, knowledge, policy, travel)`. For a computer player's
   worker, `attempt` keeps it for settling when it should settle, and otherwise does its job, walking there with
   `travel` (the client's own move executor). `order(new UnitOrder(player, unit))` does the next job as a standing

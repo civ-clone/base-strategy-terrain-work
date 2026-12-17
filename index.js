@@ -16,5 +16,6 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./lib/Unit/terrainWork"), exports);
 __exportStar(require("./Strategies/Unit/TerrainWork"), exports);
+__exportStar(require("./Rules/TerrainJobs"), exports);
 __exportStar(require("./Rules/TerrainWorkSite"), exports);
 //# sourceMappingURL=index.js.map

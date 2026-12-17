@@ -14,6 +14,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import TerrainWork from '../Strategies/Unit/TerrainWork';
+import TerrainJobs from '../Rules/TerrainJobs';
 import TerrainWorkSite, { isRouteJob } from '../Rules/TerrainWorkSite';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
 import Tile from '@civ-clone/core-world/Tile';
@@ -249,6 +250,77 @@ describe('TerrainWork', (): void => {
     game.tileImprovements.register(new Irrigation(world.get(1, 0)));
 
     expect(isKnownUndoable(dependencies, player, memory, job)).false;
+  });
+
+  describe('TerrainJobs', (): void => {
+    // An add-on's job on 3,1, done with an action the worker has.
+    const ownJob = (asked: Player[] = [], value = 100): TerrainJobs =>
+      new TerrainJobs(
+        new Effect((tile: Tile, player: Player) => {
+          asked.push(player);
+
+          return at(tile) === '3,1'
+            ? [{ improvement: 'camp', action: 'buildRoad', value, turns: 2 }]
+            : [];
+        })
+      );
+
+    it("should choose a rule's job beside the policy's, by what each is worth", async (): Promise<void> => {
+      const { dependencies, game, player, settlers } = await setUp(),
+        memory = memoryRegistryInstance.memoryFor(player),
+        asked: Player[] = [],
+        choose = () =>
+          chooseTerrainJob(
+            dependencies,
+            player,
+            memory,
+            roadOn(1, 1),
+            settlers
+          )!,
+        rule = ownJob(asked);
+
+      expect(at(choose().tile)).to.equal('1,1');
+
+      game.rules.register(rule);
+      expect(choose().improvement).to.equal('camp');
+      expect(choose().action).to.equal('buildRoad');
+      expect(at(choose().tile)).to.equal('3,1');
+      expect(asked.every((asker): boolean => asker === player)).true;
+
+      // Worth next to nothing, it comes after the policy's.
+      game.rules.unregister(rule);
+      game.rules.register(ownJob([], 0.001));
+      expect(choose().improvement).to.equal('road');
+    });
+
+    it('should count as open work, and be refused as any other job is', async (): Promise<void> => {
+      const { dependencies, game, player, settlers } = await setUp(),
+        memory = memoryRegistryInstance.memoryFor(player),
+        nothing: TerrainPolicy = { jobs: () => [], workersWanted: () => 0 },
+        open = (): boolean =>
+          hasOpenTerrainJob(
+            dependencies,
+            player,
+            memory,
+            nothing,
+            new Set(settlers.tile().getSurroundingArea(5).entries())
+          );
+
+      expect(open()).false;
+      game.rules.register(ownJob());
+      expect(open()).true;
+      game.rules.register(
+        new TerrainWorkSite(
+          new Effect(
+            (tile: Tile, asker: Player, job: string): boolean => job !== 'camp'
+          )
+        )
+      );
+      expect(open()).false;
+      expect(
+        chooseTerrainJob(dependencies, player, memory, nothing, settlers)
+      ).to.equal(null);
+    });
   });
 
   describe('TerrainWorkSite', (): void => {
