@@ -12,6 +12,8 @@ as a standing order for one of a player's units ("automate Settlers", civ-clone/
   named by the policy together with the worker's action for it (`{ improvement: 'clearSwamp', action: 'clearSwamp' }`).
 - `Rules/TerrainJobs`: rules that add jobs of their own to the policy's, for a tile and a player: an add-on's own
   improvement, say, with the worker's action that builds it.
+- `Rules/TerrainJobTiles`: rules that add tiles to the policy's for a player's workers to be sent to: land in its
+  borders that no city works, say. The policy and `TerrainJobs` say what's worth doing on them.
 - `Rules/TerrainWorkSite`: rules that refuse a job on a tile, wherever it came from.
 - `Strategies/Unit/TerrainWork`: `new TerrainWork(dependencies, knowledge, policy, travel)`. For a computer player's
   worker, `attempt` keeps it for settling when it should settle, and otherwise does its job, walking there with

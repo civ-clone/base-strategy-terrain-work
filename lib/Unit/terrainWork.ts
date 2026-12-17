@@ -19,6 +19,7 @@ import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import reachableTiles, {
   mayEnter,
 } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import TerrainJobTiles from '../../Rules/TerrainJobTiles';
 import TerrainJobs from '../../Rules/TerrainJobs';
 import { mayWorkTerrain } from '../../Rules/TerrainWorkSite';
 
@@ -81,17 +82,21 @@ const actionFor: { [improvement: string]: keyof ActionLookup } = {
 const actionOf = ({ action, improvement }: TerrainJob): keyof ActionLookup =>
   action ?? actionFor[improvement] ?? improvement;
 
-// The tiles a worker may be sent to, by `policy`.
+// The tiles a worker may be sent to, by `policy`, and by the `TerrainJobTiles` rules: each once.
 const candidateTiles = (
   dependencies: Dependencies,
   player: Player,
   policy: TerrainPolicy
-): Tile[] =>
-  policy.tiles
-    ? policy.tiles(dependencies, player)
-    : dependencies.cityRegistry
-        .getByPlayer(player)
-        .flatMap((city: City): Tile[] => city.tiles().entries());
+): Tile[] => [
+  ...new Set<Tile>([
+    ...(policy.tiles
+      ? policy.tiles(dependencies, player)
+      : dependencies.cityRegistry
+          .getByPlayer(player)
+          .flatMap((city: City): Tile[] => city.tiles().entries())),
+    ...dependencies.ruleRegistry.process(TerrainJobTiles, player).flat(),
+  ]),
+];
 
 // Each player's workers' jobs, kept beside its memory.
 const jobsByMemory: WeakMap<Memory, Map<Unit, TerrainJob>> = new WeakMap();
@@ -268,7 +273,7 @@ export const terrainJobs = (memory: Memory): Map<Unit, TerrainJob> => {
   return jobs;
 };
 
-// Whether `job` is still worth doing: the policy still values that improvement of its tile.
+// Whether `job` is still worth doing: the policy, or a rule (`TerrainJobs`), still values that improvement of its tile.
 const stillWorthDoing = (
   dependencies: Dependencies,
   player: Player,
@@ -314,7 +319,7 @@ export const chooseTerrainJob = (
         .filter(([other]): boolean => other !== unit)
         .map(([, job]): Tile => job.tile),
     ]),
-    tiles = new Set<Tile>(candidateTiles(dependencies, player, policy)),
+    tiles = candidateTiles(dependencies, player, policy),
     // `unit.actions` creates `Action`s, so each tile is asked about once at most.
     possible = new Map<Tile, ActionLookup>(),
     actionsAt = (tile: Tile): ActionLookup => {
@@ -325,7 +330,7 @@ export const chooseTerrainJob = (
       return possible.get(tile)!;
     };
 
-  const ranked = [...tiles]
+  const ranked = tiles
     .filter(
       (tile: Tile): boolean =>
         tile.isLand() &&
