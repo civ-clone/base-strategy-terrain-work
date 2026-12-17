@@ -20,6 +20,12 @@ export interface TerrainPolicy {
   workersWanted(dependencies: Dependencies, player: Player): number;
   tiles?(dependencies: Dependencies, player: Player): Tile[];
 }
+export declare const jobsOn: (
+  dependencies: Dependencies,
+  player: Player,
+  policy: TerrainPolicy,
+  tile: Tile
+) => TerrainJobValue[];
 export interface TerrainJob {
   improvement: TerrainImprovement;
   action?: keyof ActionLookup;

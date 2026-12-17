@@ -19,6 +19,8 @@ import { noOrders } from '@civ-clone/base-strategy-ai/lib/Unit/orders';
 import reachableTiles, {
   mayEnter,
 } from '@civ-clone/base-strategy-ai/lib/Unit/reachable';
+import TerrainJobTiles from '../../Rules/TerrainJobTiles';
+import TerrainJobs from '../../Rules/TerrainJobs';
 import { mayWorkTerrain } from '../../Rules/TerrainWorkSite';
 
 // A job's name. The ruleset names its own: an improvement (`irrigation`, `mine`, `railroad`, `road`, which need no
@@ -52,6 +54,17 @@ export interface TerrainPolicy {
   tiles?(dependencies: Dependencies, player: Player): Tile[];
 }
 
+// What each improvement `tile` could still have is worth to `player`: by `policy`, and by the `TerrainJobs` rules.
+export const jobsOn = (
+  dependencies: Dependencies,
+  player: Player,
+  policy: TerrainPolicy,
+  tile: Tile
+): TerrainJobValue[] => [
+  ...policy.jobs(dependencies, player, tile),
+  ...dependencies.ruleRegistry.process(TerrainJobs, tile, player).flat(),
+];
+
 export interface TerrainJob {
   improvement: TerrainImprovement;
   action?: keyof ActionLookup;
@@ -69,17 +82,21 @@ const actionFor: { [improvement: string]: keyof ActionLookup } = {
 const actionOf = ({ action, improvement }: TerrainJob): keyof ActionLookup =>
   action ?? actionFor[improvement] ?? improvement;
 
-// The tiles a worker may be sent to, by `policy`.
+// The tiles a worker may be sent to, by `policy`, and by the `TerrainJobTiles` rules: each once.
 const candidateTiles = (
   dependencies: Dependencies,
   player: Player,
   policy: TerrainPolicy
-): Tile[] =>
-  policy.tiles
-    ? policy.tiles(dependencies, player)
-    : dependencies.cityRegistry
-        .getByPlayer(player)
-        .flatMap((city: City): Tile[] => city.tiles().entries());
+): Tile[] => [
+  ...new Set<Tile>([
+    ...(policy.tiles
+      ? policy.tiles(dependencies, player)
+      : dependencies.cityRegistry
+          .getByPlayer(player)
+          .flatMap((city: City): Tile[] => city.tiles().entries())),
+    ...dependencies.ruleRegistry.process(TerrainJobTiles, player).flat(),
+  ]),
+];
 
 // Each player's workers' jobs, kept beside its memory.
 const jobsByMemory: WeakMap<Memory, Map<Unit, TerrainJob>> = new WeakMap();
@@ -256,7 +273,7 @@ export const terrainJobs = (memory: Memory): Map<Unit, TerrainJob> => {
   return jobs;
 };
 
-// Whether `job` is still worth doing: the policy still values that improvement of its tile.
+// Whether `job` is still worth doing: the policy, or a rule (`TerrainJobs`), still values that improvement of its tile.
 const stillWorthDoing = (
   dependencies: Dependencies,
   player: Player,
@@ -264,12 +281,10 @@ const stillWorthDoing = (
   unit: Unit,
   job: TerrainJob
 ): boolean =>
-  policy
-    .jobs(dependencies, player, job.tile)
-    .some(
-      ({ improvement, value }: TerrainJobValue): boolean =>
-        improvement === job.improvement && value > 0
-    ) &&
+  jobsOn(dependencies, player, policy, job.tile).some(
+    ({ improvement, value }: TerrainJobValue): boolean =>
+      improvement === job.improvement && value > 0
+  ) &&
   // Nor once the rules refuse it: a border that has moved away from the tile, say (`TerrainWorkSite`).
   mayWorkTerrain(
     dependencies.ruleRegistry,
@@ -304,7 +319,7 @@ export const chooseTerrainJob = (
         .filter(([other]): boolean => other !== unit)
         .map(([, job]): Tile => job.tile),
     ]),
-    tiles = new Set<Tile>(candidateTiles(dependencies, player, policy)),
+    tiles = candidateTiles(dependencies, player, policy),
     // `unit.actions` creates `Action`s, so each tile is asked about once at most.
     possible = new Map<Tile, ActionLookup>(),
     actionsAt = (tile: Tile): ActionLookup => {
@@ -315,7 +330,7 @@ export const chooseTerrainJob = (
       return possible.get(tile)!;
     };
 
-  const ranked = [...tiles]
+  const ranked = tiles
     .filter(
       (tile: Tile): boolean =>
         tile.isLand() &&
@@ -327,8 +342,7 @@ export const chooseTerrainJob = (
         mayEnter(unit, tile, dependencies.ruleRegistry)
     )
     .flatMap((tile: Tile): [TerrainJob, number][] =>
-      policy
-        .jobs(dependencies, player, tile)
+      jobsOn(dependencies, player, policy, tile)
         .filter(
           ({ improvement, value }: TerrainJobValue): boolean =>
             value > 0 &&
@@ -392,7 +406,7 @@ export const hasOpenTerrainJob = (
       reachable.has(tile) &&
       !claimed.has(tile) &&
       dependencies.cityRegistry.getByTile(tile) === null &&
-      policy.jobs(dependencies, player, tile).some(
+      jobsOn(dependencies, player, policy, tile).some(
         ({ improvement, value }: TerrainJobValue): boolean =>
           value > 0 &&
           !isKnownUndoable(dependencies, player, memory, {
