@@ -13,7 +13,7 @@ import { Mine } from '@civ-clone/civ1-world/TileImprovements';
 import Player from '@civ-clone/core-player/Player';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
 import SharedJob from '@civ-clone/core-unit/Rules/SharedJob';
-import SharedWork from '@civ-clone/core-unit/Rules/SharedWork';
+import SharedWork, { WorkSharing } from '@civ-clone/core-unit/Rules/SharedWork';
 import TerrainWork from '../Strategies/Unit/TerrainWork';
 import Tile from '@civ-clone/core-world/Tile';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
@@ -79,11 +79,7 @@ const setUp = async (
         )
       ),
       new SharedWork(
-        new Effect(() => ({
-          keepsWork: false,
-          takesFrom: (unit: Unit, others: Unit[]): Unit[] => others,
-          units: game.units,
-        }))
+        new Effect((): WorkSharing => ({ keepsWork: false, units: game.units }))
       )
     );
   }
