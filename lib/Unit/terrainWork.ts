@@ -1,7 +1,8 @@
 // Generic: a worker's terrain job (civ-clone/web-renderer#234): it picks the tile around the player's cities whose
 //  improvement is worth most for the time it takes to get there and do it, by the ruleset's `TerrainPolicy`, claims
 //  it, walks there, and does it. Then it picks the next. No two of the player's workers claim the same tile, nor a tile
-//  some unit of the player's is heading for, such as a city site.
+//  some unit of the player's is heading for, such as a city site, except to help with a job where the rules have workers
+//  share their work.
 import Memory, { claimedTiles } from '@civ-clone/base-strategy-ai/lib/Memory';
 import {
   ActionLookup,
@@ -22,6 +23,9 @@ import reachableTiles, {
 import TerrainJobTiles from '../../Rules/TerrainJobTiles';
 import TerrainJobs from '../../Rules/TerrainJobs';
 import { mayWorkTerrain } from '../../Rules/TerrainWorkSite';
+import SharedWork from '@civ-clone/core-unit/Rules/SharedWork';
+import { workRate } from '@civ-clone/core-unit/workRate';
+import { workWithHelp } from '@civ-clone/core-unit/sharedWork';
 
 // A job's name. The ruleset names its own: an improvement (`irrigation`, `mine`, `railroad`, `road`, which need no
 //  `action`) or anything else a worker can do to a tile, such as changing its terrain (civ-clone/web-renderer#353),
@@ -294,9 +298,86 @@ const stillWorthDoing = (
     unit
   );
 
+// The jobs `unit` could help another of the player's workers finish, where the rules have workers on a tile share their
+//  work (`SharedWork`, civ-clone/web-renderer#1059), each with what it's worth for the turns, as a job of its own has:
+//  the part of the job the help saves, for the turns the helper spends walking there and working. So a walk long enough
+//  to leave little to do is worth little, and a job of its own nearby, worth as much, comes first.
+//
+// Only a job one worker is at, by itself: another on its way there is help enough, and a third would add less. With no
+//  such rule there are none, and nothing else is asked.
+const jobsToHelpWith = (
+  dependencies: Dependencies,
+  player: Player,
+  jobs: Map<Unit, TerrainJob>,
+  policy: TerrainPolicy,
+  unit: Unit,
+  allowed: (tile: Tile) => boolean
+): [TerrainJob, number][] => {
+  if (dependencies.ruleRegistry.get(SharedWork).length === 0) {
+    return [];
+  }
+
+  const context = {
+      pendingEffects: dependencies.pendingEffectRegistry,
+      ruleRegistry: dependencies.ruleRegistry,
+      turn: dependencies.turn,
+    },
+    rate = workRate(unit, dependencies.ruleRegistry),
+    others = [...jobs.entries()].filter(([other]): boolean => other !== unit);
+
+  return others
+    .filter(
+      ([worker, { tile }]): boolean =>
+        worker.tile() === tile &&
+        others.filter(([, job]): boolean => job.tile === tile).length === 1 &&
+        allowed(tile)
+    )
+    .flatMap(([worker, job]): [TerrainJob, number][] => {
+      const help = workWithHelp(
+        worker,
+        unit,
+        job.tile.distanceFrom(unit.tile()),
+        context
+      );
+
+      if (!help || help.helped >= help.alone) {
+        return [];
+      }
+
+      const worth = jobsOn(dependencies, player, policy, job.tile).find(
+        ({ improvement }: TerrainJobValue): boolean =>
+          improvement === job.improvement
+      );
+
+      if (
+        !worth ||
+        worth.value <= 0 ||
+        !mayWorkTerrain(
+          dependencies.ruleRegistry,
+          job.tile,
+          player,
+          job.improvement,
+          unit
+        )
+      ) {
+        return [];
+      }
+
+      return [
+        [
+          { ...job },
+          // A policy's `turns` are a worker's at a rate of 1, so a faster one's are weighed as the same here.
+          (worth.value * (help.alone - help.helped)) /
+            help.job /
+            (Math.max(1, help.helped) * rate),
+        ],
+      ];
+    });
+};
+
 // The best job for `unit` on the tiles of the player's cities: worth most for the turns it takes to walk there and do
-//  it, on a tile it can reach that no other unit of the player's has claimed, and that it could actually do there. Not
-//  on any of `excluded`.
+//  it, on a tile it can reach that no other unit of the player's has claimed, and that it could actually do there; or
+//  helping another worker with its job, where that's worth more (`jobsToHelpWith`). Not on any of `excluded`.
 export const chooseTerrainJob = (
   dependencies: Dependencies,
   player: Player,
@@ -328,7 +409,12 @@ export const chooseTerrainJob = (
       }
 
       return possible.get(tile)!;
-    };
+    },
+    mayGoTo = (tile: Tile): boolean =>
+      !excluded.has(tile) &&
+      (reachable === null || reachable.has(tile)) &&
+      // Nor a tile the rules keep the worker off (`CanEnter`, civ-clone/web-renderer#1897).
+      mayEnter(unit, tile, dependencies.ruleRegistry);
 
   const ranked = tiles
     .filter(
@@ -336,10 +422,7 @@ export const chooseTerrainJob = (
         tile.isLand() &&
         dependencies.cityRegistry.getByTile(tile) === null &&
         !claimed.has(tile) &&
-        !excluded.has(tile) &&
-        (reachable === null || reachable.has(tile)) &&
-        // Nor a tile the rules keep the worker off (`CanEnter`, civ-clone/web-renderer#1897).
-        mayEnter(unit, tile, dependencies.ruleRegistry)
+        mayGoTo(tile)
     )
     .flatMap((tile: Tile): [TerrainJob, number][] =>
       jobsOn(dependencies, player, policy, tile)
@@ -367,6 +450,8 @@ export const chooseTerrainJob = (
           ]
         )
     )
+    // Last, so that a job of its own worth as much comes first.
+    .concat(jobsToHelpWith(dependencies, player, jobs, policy, unit, mayGoTo))
     .sort(([, a], [, b]): number => b - a);
 
   // Best first, until one the worker could do: each tile is asked about once however many of its jobs are ranked.

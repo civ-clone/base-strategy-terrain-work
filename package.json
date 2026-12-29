@@ -23,6 +23,7 @@
     "@civ-clone/civ1-unit": "github:civ-clone/civ1-unit",
     "@civ-clone/civ1-world": "github:civ-clone/civ1-world",
     "@civ-clone/core-game": "^0.1.1",
+    "@civ-clone/core-pending-effect": "^0.1.2",
     "@civ-clone/core-player-world": "^0.1.0",
     "@civ-clone/simple-world-generator": "github:civ-clone/simple-world-generator",
     "@civ-clone/simple-world-path": "github:civ-clone/simple-world-path",
@@ -42,7 +43,7 @@
     "@civ-clone/core-player": "^0.1.0",
     "@civ-clone/core-rule": "^0.1.0",
     "@civ-clone/core-science": "^0.1.0",
-    "@civ-clone/core-unit": "^0.1.34",
+    "@civ-clone/core-unit": "^0.1.41",
     "@civ-clone/core-world": "^0.1.0",
     "@civ-clone/core-world-path": "^0.1.0"
   }
