@@ -12,7 +12,7 @@ const ours = {} as Player,
 
 // Two cities of ours and one of theirs on a strip of land with the sea across its eighth column, where a city can work
 //  what's within two tiles.
-const setUp = async () => {
+const setUp = async (wants: (x: number) => boolean = () => true) => {
   const setup = await testGame('7GO2G'.repeat(3), 3, 10),
     { game, world } = setup,
     asked: City[] = [],
@@ -60,7 +60,8 @@ const setUp = async () => {
         workedTiles: game.workedTiles,
       } as any,
       (city) => asked.push(city),
-      (unit) => unit instanceof Settlers
+      (unit) => unit instanceof Settlers,
+      (tile) => wants(tile.x())
     ),
   };
 };
@@ -96,25 +97,32 @@ describe('CityLand', (): void => {
   });
 
   it('should know a city whose land waits for somebody to work it', async (): Promise<void> => {
-    const { addPlayer, addUnit, game, land, west, works } = await setUp(),
-      tile = works(west, 2, 0),
-      wanted = (wants: Tile) => wants === tile;
+    const { addPlayer, addUnit, game, land, west, works } = await setUp(
+      (x) => x === 2
+    );
 
-    expect(land.isWaiting(west, wanted)).to.equal(true);
+    works(west, 2, 0);
+    works(west, 1, 0);
+
+    expect(land.isWaiting(west)).to.equal(true);
     // As it was when first asked this turn.
     addUnit(Settlers, addPlayer(), 2, 0);
-    expect(land.isWaiting(west, wanted)).to.equal(true);
+    expect(land.isWaiting(west)).to.equal(true);
     game.turn.increment();
-    expect(land.isWaiting(west, wanted)).to.equal(false);
+    expect(land.isWaiting(west)).to.equal(false);
   });
 
   it('should ask again for whoever takes the city', async (): Promise<void> => {
-    const { land, west, works } = await setUp(),
-      tile = works(west, 2, 0);
+    let wanted = false;
 
-    expect(land.isWaiting(west, () => false)).to.equal(false);
+    const { land, west, works } = await setUp(() => wanted);
+
+    works(west, 2, 0);
+    expect(land.isWaiting(west)).to.equal(false);
+    wanted = true;
+    expect(land.isWaiting(west)).to.equal(false);
     (west as any).taken(theirs);
-    expect(land.isWaiting(west, (wants) => wants === tile)).to.equal(true);
+    expect(land.isWaiting(west)).to.equal(true);
   });
 
   it('should not wait for anybody across the water, nor at sea', async (): Promise<void> => {
@@ -123,6 +131,6 @@ describe('CityLand', (): void => {
     works(east, 7, 1);
     works(east, 8, 1);
 
-    expect(land.isWaiting(east, () => true)).to.equal(false);
+    expect(land.isWaiting(east)).to.equal(false);
   });
 });

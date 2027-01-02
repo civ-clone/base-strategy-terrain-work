@@ -12,24 +12,28 @@ export type CityLandGame = Pick<
 /**
  * Whose each tile is to work, and what those cities are short of, for a rule set that judges the work on its land for
  *  itself (`TerrainJobs`, `TerrainWorkSite`). `weightsOf` says what a city needs most, in whatever shape the rule set
- *  weighs a tile by, and is asked once a turn for each. `isWorker` knows a unit that works the land.
+ *  weighs a tile by, `isWorker` knows a unit that works the land, and `wantsWork` whether there's something to do to a
+ *  tile for a player. What it's asked about a city is worked out once a turn.
  */
 export class CityLand<Weights> {
   #game: CityLandGame;
   #isWorker: (unit: Unit) => boolean;
   #turn: number | null = null;
   #waiting: Map<City, [Player, boolean]> = new Map();
+  #wantsWork: (tile: Tile, player: Player) => boolean;
   #weights: Map<City, Weights> = new Map();
   #weightsOf: (city: City) => Weights;
 
   constructor(
     game: CityLandGame,
     weightsOf: (city: City) => Weights,
-    isWorker: (unit: Unit) => boolean
+    isWorker: (unit: Unit) => boolean,
+    wantsWork: (tile: Tile, player: Player) => boolean
   ) {
     this.#game = game;
     this.#weightsOf = weightsOf;
     this.#isWorker = isWorker;
+    this.#wantsWork = wantsWork;
   }
 
   /** The city of `player`'s that works `tile`, or else the nearest that could, and whether it is worked. */
@@ -62,10 +66,10 @@ export class CityLand<Weights> {
   }
 
   /**
-   * Whether a tile `city`'s citizens work wants something done to it (`wants`), and nobody is there to see to it: not one
-   *  across the water, which nobody can walk to.
+   * Whether a tile `city`'s citizens work wanted something done to it when first asked this turn, with nobody there to see
+   *  to it: not one across the water, which nobody can walk to.
    */
-  isWaiting(city: City, wants: (tile: Tile) => boolean): boolean {
+  isWaiting(city: City): boolean {
     this.forgetLastTurn();
 
     const player = city.player(),
@@ -86,7 +90,7 @@ export class CityLand<Weights> {
             tile.isLand() &&
             this.#game.landMasses.getByTile(tile) === land &&
             !this.#game.units.getByTile(tile).some(this.#isWorker) &&
-            wants(tile)
+            this.#wantsWork(tile, player)
         );
 
     this.#waiting.set(city, [player, waiting]);

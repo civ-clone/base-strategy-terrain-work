@@ -10,24 +10,26 @@ export type CityLandGame = Pick<
 /**
  * Whose each tile is to work, and what those cities are short of, for a rule set that judges the work on its land for
  *  itself (`TerrainJobs`, `TerrainWorkSite`). `weightsOf` says what a city needs most, in whatever shape the rule set
- *  weighs a tile by, and is asked once a turn for each. `isWorker` knows a unit that works the land.
+ *  weighs a tile by, `isWorker` knows a unit that works the land, and `wantsWork` whether there's something to do to a
+ *  tile for a player. What it's asked about a city is worked out once a turn.
  */
 export declare class CityLand<Weights> {
   #private;
   constructor(
     game: CityLandGame,
     weightsOf: (city: City) => Weights,
-    isWorker: (unit: Unit) => boolean
+    isWorker: (unit: Unit) => boolean,
+    wantsWork: (tile: Tile, player: Player) => boolean
   );
   /** The city of `player`'s that works `tile`, or else the nearest that could, and whether it is worked. */
   cityFor(tile: Tile, player: Player): [city: City, worked: boolean] | null;
   /** What `city` is short of, as it was when first asked this turn. */
   weights(city: City): Weights;
   /**
-   * Whether a tile `city`'s citizens work wants something done to it (`wants`), and nobody is there to see to it: not one
-   *  across the water, which nobody can walk to.
+   * Whether a tile `city`'s citizens work wanted something done to it when first asked this turn, with nobody there to see
+   *  to it: not one across the water, which nobody can walk to.
    */
-  isWaiting(city: City, wants: (tile: Tile) => boolean): boolean;
+  isWaiting(city: City): boolean;
   private forgetLastTurn;
 }
 export default CityLand;
