@@ -14,6 +14,8 @@ as a standing order for one of a player's units ("automate Settlers", civ-clone/
   improvement, say, with the worker's action that builds it.
 - `Rules/TerrainJobTiles`: rules that add tiles to the policy's for a player's workers to be sent to: land in its
   borders that no city works, say. The policy and `TerrainJobs` say what's worth doing on them.
+- `lib/CityLand`: whose each tile is to work, what those cities are short of (worked out once a turn) and whether their
+  land waits for a worker, for a rule set that judges the work on its land for itself.
 - `Rules/TerrainWorkSite`: rules that refuse a job on a tile, wherever it came from.
 - `Strategies/Unit/TerrainWork`: `new TerrainWork(dependencies, knowledge, policy, travel)`. For a computer player's
   worker, `attempt` keeps it for settling when it should settle, and otherwise does its job, walking there with
